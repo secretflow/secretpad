@@ -465,6 +465,17 @@ function dp_enabled() {
 	return 1
 }
 
+function fix_diagnose_app_image() {
+	if docker exec "${KUSCIA_CTR}" kubectl get appimage diagnose-image >/dev/null 2>&1; then
+		if docker exec "${KUSCIA_CTR}" kubectl get appimage diagnose-image -o yaml | grep -q './kuscia diagnose'; then
+			log "fix diagnose-image appImage command path"
+			docker exec "${KUSCIA_CTR}" kubectl get appimage diagnose-image -o yaml \
+				| sed 's|\./kuscia diagnose|/home/kuscia/bin/kuscia diagnose|g' \
+				| docker exec -i "${KUSCIA_CTR}" kubectl apply -f -
+		fi
+	fi
+}
+
 function deploy_kuscia() {
 	build_kuscia_master_endpoint
 	init_kuscia_config
@@ -514,6 +525,9 @@ function deploy_kuscia() {
 		if need_scql; then
 			applySfScqlAppImage
 		fi
+	fi
+	if is_p2p || is_p2p_node || is_master; then
+		fix_diagnose_app_image
 	fi
 	log "docker exec -it ${KUSCIA_CTR} sh scripts/deploy/init_kusciaapi_client_certs.sh"
 	docker exec -it "${KUSCIA_CTR}" sh scripts/deploy/init_kusciaapi_client_certs.sh
